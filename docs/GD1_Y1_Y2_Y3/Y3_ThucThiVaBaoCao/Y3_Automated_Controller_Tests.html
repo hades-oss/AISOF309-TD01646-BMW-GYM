@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Y3 - Automated Controller Test Suite | BMW GYM</title>
+    <style>
+        :root {
+            --bg: #0f172a; --card: #1e293b; --border: #334155;
+            --text: #f8fafc; --muted: #94a3b8;
+            --pass: #10b981; --fail: #ef4444; --accent: #3b82f6;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
+        .header h1 { margin: 0; font-size: 22px; }
+        .header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+        .btn-run { background: var(--accent); color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; }
+        .btn-run:hover { opacity: 0.9; }
+        .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+        .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+        .kpi .val { font-size: 28px; font-weight: 800; margin-top: 6px; }
+        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+        th { background: #020617; color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
+        .badge { padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 11px; display: inline-block; }
+        .badge.pass { background: rgba(16, 185, 129, 0.15); color: var(--pass); border: 1px solid rgba(16, 185, 129, 0.4); }
+        .badge.fail { background: rgba(239, 68, 68, 0.15); color: var(--fail); border: 1px solid rgba(239, 68, 68, 0.4); }
+        code { background: rgba(15, 23, 42, 0.8); padding: 2px 6px; border-radius: 4px; font-family: Consolas, monospace; color: #93c5fd; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>Y3 — AUTOMATED CONTROLLER TEST SUITE (BMW GYM)</h1>
+            <p>Đặt file này trong thư mục gốc dự án <code>BMW-Completed-main/</code> và mở bằng trình duyệt để chạy kiểm thử tự động các Controller.</p>
+        </div>
+        <button class="btn-run" onclick="runAllTests()">▶ CHẠY LẠI TOÀN BỘ TEST SUITE</button>
+    </div>
+
+    <div class="summary">
+        <div class="kpi"><div class="label">Tổng số Test</div><div class="val" id="kpi-total">0</div></div>
+        <div class="kpi"><div class="label">Đạt (Pass)</div><div class="val" id="kpi-pass" style="color: var(--pass)">0</div></div>
+        <div class="kpi"><div class="label">Lỗi (Fail)</div><div class="val" id="kpi-fail" style="color: var(--fail)">0</div></div>
+        <div class="kpi"><div class="label">Tỷ lệ Pass</div><div class="val" id="kpi-rate">0%</div></div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 80px;">TC ID</th>
+                <th style="width: 190px;">Module / Method</th>
+                <th>Kịch bản kiểm thử</th>
+                <th>Chi tiết Assertion</th>
+                <th style="width: 100px;">Kết quả</th>
+            </tr>
+        </thead>
+        <tbody id="test-results-body"></tbody>
+    </table>
+
+    <!-- Nạp các Controller thực tế của dự án Y1 -->
+    <script src="js/auth-guard.js"></script>
+    <script src="js/products.js"></script>
+    <script src="js/promotions.js"></script>
+    <script src="js/order-storage.js"></script>
+    <script src="js/cart.js"></script>
+
+    <script>
+        function assert(condition, message) {
+            if (!condition) throw new Error(message || 'Assertion failed');
+        }
+
+        function backupStorage() {
+            const snap = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                snap[k] = localStorage.getItem(k);
+            }
+            return snap;
+        }
+
+        function restoreStorage(snap) {
+            localStorage.clear();
+            Object.keys(snap).forEach(k => localStorage.setItem(k, snap[k]));
+        }
+
+        const testCases = [
+            {
+                id: 'TC-07',
+                method: 'auth-guard.js :: getCurrentUser()',
+                name: 'Tự động đăng xuất khi user đang active bị Admin khóa (locked)',
+                fn: () => {
+                    const users = window.BMW_AUTH_GUARD.getUsers();
+                    const customer = { id: 'cust_test_01', username: 'testcust', role: 'customer', status: 'active' };
+                    users.push(customer);
+                    window.BMW_AUTH_GUARD.saveUsers(users);
+                    sessionStorage.setItem('bmw_current_user', JSON.stringify(customer));
+                    assert(window.BMW_AUTH_GUARD.isAuthenticated() === true, 'Phải đang đăng nhập');
+                    window.BMW_AUTH_GUARD.toggleLockUser('cust_test_01');
+                    assert(window.BMW_AUTH_GUARD.getCurrentUser() === null, 'Phiên phải bị hủy ngay lập tức sau khi khóa');
+                }
+            },
+            {
+                id: 'TC-09',
+                method: 'auth-guard.js :: validateAdminChange()',
+                name: 'Bảo vệ Admin cuối cùng: Chặn hạ quyền Admin chính thức duy nhất',
+                fn: () => {
+                    const res = window.BMW_AUTH_GUARD.validateAdminChange('admin_001', 'staff', null);
+                    assert(res.allowed === false, 'Phải chặn hạ quyền admin_001');
+                }
+            },
+            {
+                id: 'TC-12',
+                method: 'auth-guard.js :: createStaffAccount()',
+                name: 'Chặn Staff tự tạo tài khoản Staff mới, cho phép Admin tạo',
+                fn: () => {
+                    const staffActor = { id: 'staff_001', username: 'staff', role: 'staff' };
+                    const adminActor = { id: 'admin_001', username: 'admin', role: 'admin' };
+                    const payload = { fullName: 'Staff Test', username: 'staff_new_99', email: 's99@bmwgym.vn', phone: '0905111222', password: 'Staff@2026' };
+                    const r1 = window.BMW_AUTH_GUARD.createStaffAccount(payload, staffActor);
+                    assert(r1.success === false, 'Staff không được tạo Staff');
+                    const r2 = window.BMW_AUTH_GUARD.createStaffAccount(payload, adminActor);
+                    assert(r2.success === true && r2.user.role === 'staff', 'Admin phải tạo Staff thành công');
+                }
+            },
+            {
+                id: 'TC-17',
+                method: 'products.js :: deleteCategory()',
+                name: 'Chặn xóa danh mục đang có sản phẩm nếu thiếu danh mục đích',
+                fn: () => {
+                    const admin = { role: 'admin' };
+                    const r1 = window.BMW_PRODUCTS_API.deleteCategory('Clothing', null, admin);
+                    assert(r1.success === false && r1.hasProducts === true, 'Phải chặn xóa danh mục Clothing đang có sản phẩm');
+                }
+            },
+            {
+                id: 'TC-18',
+                method: 'products.js :: deductStock()',
+                name: 'Trừ tồn kho đúng biên (stock) và chặn vượt tồn kho (stock + 1)',
+                fn: () => {
+                    const p4 = window.BMW_PRODUCTS_API.getProductById('p4');
+                    const origStock = p4.stock;
+                    const rOver = window.BMW_PRODUCTS_API.deductStock([{ id: 'p4', quantity: origStock + 1 }]);
+                    assert(rOver.success === false, 'Phải chặn trừ vượt tồn kho');
+                    const rExact = window.BMW_PRODUCTS_API.deductStock([{ id: 'p4', quantity: origStock }]);
+                    assert(rExact.success === true && window.BMW_PRODUCTS_API.getProductById('p4').stock === 0, 'Tồn kho phải về 0');
+                }
+            },
+            {
+                id: 'TC-23',
+                method: 'cart.js :: addToCart()',
+                name: 'Giới hạn số lượng thêm vào giỏ không vượt quá tồn kho maxStock',
+                fn: () => {
+                    localStorage.removeItem('bmw_cart');
+                    const p4 = window.BMW_PRODUCTS_API.getProductById('p4');
+                    addToCart('p4', p4.stock + 10);
+                    const cart = getCart();
+                    assert(cart[0].quantity === p4.stock, `Số lượng trong giỏ phải bị giới hạn ở ${p4.stock}`);
+                }
+            },
+            {
+                id: 'TC-28',
+                method: 'promotions.js :: isValidCouponFormat()',
+                name: 'Kiểm tra định dạng mã coupon 6 ký tự (4 chữ A-Z + 2 số 0-9)',
+                fn: () => {
+                    assert(window.BMW_PROMOTIONS_API.isValidCouponFormat('BMW26S') === true, 'BMW26S phải hợp lệ');
+                    assert(window.BMW_PROMOTIONS_API.isValidCouponFormat('BMW2026') === false, '7 ký tự phải không hợp lệ');
+                    assert(window.BMW_PROMOTIONS_API.isValidCouponFormat('BM1234') === false, '2 chữ 4 số phải không hợp lệ');
+                }
+            },
+            {
+                id: 'TC-32',
+                method: 'promotions.js + checkout.js :: Coupon Integration',
+                name: 'Kiểm tra tính tương thích cấu trúc trả về của validateCoupon() với checkout.js',
+                fn: () => {
+                    const items = [{ id: 'p1', category: 'Clothing', priceNumber: 690000, quantity: 1, itemTotal: 690000 }];
+                    const val = window.BMW_PROMOTIONS_API.validateCoupon('BMW26S', items, 690000);
+                    assert(val.valid === true && val.discountAmount === 103500, 'validateCoupon tính đúng 15%');
+                    // Tái hiện BUG-01: checkout.js truy cập val.coupon.code
+                    assert(val.coupon && val.coupon.code === 'BMW26S', 'BUG-01: val.coupon bị undefined khiến checkout.js ném TypeError!');
+                }
+            },
+            {
+                id: 'TC-34',
+                method: 'promotions.js :: updatePromotion()',
+                name: 'Chặn cập nhật usageLimit nhỏ hơn số lượt đã sử dụng (usedCount)',
+                fn: () => {
+                    const promo = window.BMW_PROMOTIONS_API.getPromotionByCode('BMW26S'); // usedCount = 14
+                    const res = window.BMW_PROMOTIONS_API.updatePromotion(promo.id, { usageLimit: 5 });
+                    assert(res.success === false, 'BUG-02: Hệ thống vẫn cho phép lưu usageLimit (5) < usedCount (14)!');
+                }
+            },
+            {
+                id: 'TC-40',
+                method: 'order-storage.js :: canTransitionStatus()',
+                name: 'Chặn nhảy cóc trạng thái từ Chờ xác nhận sang Đã giao',
+                fn: () => {
+                    const res = window.BMW_ORDERS_API.canTransitionStatus('Chờ xác nhận', 'Đã giao');
+                    assert(res.allowed === false, 'Phải chặn nhảy cóc trạng thái');
+                }
+            },
+            {
+                id: 'TC-42',
+                method: 'order-storage.js :: cancelOrder()',
+                name: 'Chặn tuyệt đối hủy đơn hàng đã giao thành công',
+                fn: () => {
+                    const order = window.BMW_ORDERS_API.createOrder({
+                        customer: { fullName: 'Test', phone: '0905123456', address: 'Da Nang' },
+                        items: [{ id: 'p1', name: 'Shirt', price: '690.000₫', priceNumber: 690000, quantity: 1 }],
+                        subtotal: 690000, total: 725000, orderStatus: 'Đã giao'
+                    });
+                    const res = window.BMW_ORDERS_API.cancelOrder(order.orderId, 'Hủy thử');
+                    assert(res.success === false, 'Đơn Đã giao không được phép hủy');
+                }
+            },
+            {
+                id: 'TC-43',
+                method: 'order-storage.js :: cancelOrder()',
+                name: 'Hủy đơn đã thanh toán online: chuyển refund_pending, hoàn kho & hoàn coupon 1 lần',
+                fn: () => {
+                    const beforeStock = window.BMW_PRODUCTS_API.getProductById('p1').stock;
+                    const beforeUsed = window.BMW_PROMOTIONS_API.getPromotionByCode('BMW26S').usedCount;
+                    const order = window.BMW_ORDERS_API.createOrder({
+                        customer: { fullName: 'Test Online', phone: '0905123456', address: 'Da Nang' },
+                        items: [{ id: 'p1', name: 'Shirt', price: '690.000₫', priceNumber: 690000, quantity: 2 }],
+                        subtotal: 1380000, discount: 207000, couponCode: 'BMW26S', total: 1208000,
+                        paymentMethod: 'QR', paymentStatus: 'paid', orderStatus: 'Đã xác nhận'
+                    });
+                    const cancelRes = window.BMW_ORDERS_API.cancelOrder(order.orderId, 'Hết nhu cầu');
+                    assert(cancelRes.success === true, 'Hủy đơn thành công');
+                    assert(cancelRes.order.paymentStatus === 'refund_pending', 'Phải chuyển sang refund_pending');
+                    assert(window.BMW_PRODUCTS_API.getProductById('p1').stock === beforeStock, 'Tồn kho phải hoàn đủ');
+                    assert(window.BMW_PROMOTIONS_API.getPromotionByCode('BMW26S').usedCount === beforeUsed, 'Lượt coupon phải hoàn lại');
+                }
+            }
+        ];
+
+        function runAllTests() {
+            const tbody = document.getElementById('test-results-body');
+            tbody.innerHTML = '';
+            let passCount = 0;
+            let failCount = 0;
+
+            testCases.forEach(tc => {
+                const snap = backupStorage();
+                let passed = false;
+                let detail = 'Mọi điều kiện kiểm tra (assertions) đều thỏa mãn.';
+                try {
+                    tc.fn();
+                    passed = true;
+                    passCount++;
+                } catch (err) {
+                    passed = false;
+                    failCount++;
+                    detail = err.message;
+                } finally {
+                    restoreStorage(snap);
+                    sessionStorage.clear();
+                }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${tc.id}</strong></td>
+                    <td><code>${tc.method}</code></td>
+                    <td>${tc.name}</td>
+                    <td style="color: ${passed ? '#cbd5e1' : '#fca5a5'}">${detail}</td>
+                    <td><span class="badge ${passed ? 'pass' : 'fail'}">${passed ? 'PASS' : 'FAIL'}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            const total = testCases.length;
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-pass').textContent = passCount;
+            document.getElementById('kpi-fail').textContent = failCount;
+            document.getElementById('kpi-rate').textContent = ((passCount / total) * 100).toFixed(1) + '%';
+        }
+
+        window.addEventListener('DOMContentLoaded', runAllTests);
+    </script>
+</body>
+</html>

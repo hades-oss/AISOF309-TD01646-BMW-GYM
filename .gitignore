@@ -1,0 +1,42 @@
+# Build & Maven outputs
+target/
+**/target/
+*.class
+*.jar
+*.war
+*.ear
+
+# Archives & local staging folders (avoid pushing duplicate/junk archives)
+*.zip
+*.rar
+*.7z
+*.tar.gz
+bmw-gym-junit5-automation-v4/
+GĐ 1/
+GĐ 2/
+BMW-Completed-main/Plan/
+
+# Node / Frontend build artifacts
+node_modules/
+dist/
+.vite/
+
+# IDE & Editor files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+nbproject/private/
+nbactions*.xml
+nb-configuration.xml
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+~$*.docx
+~$*.xlsx
