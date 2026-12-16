@@ -36,10 +36,10 @@ jobs:
         working-directory: bmw-gym-junit5-automation
         run: |
           if [ "${{ github.event_name }}" == "pull_request" ] || { [ "${{ github.event_name }}" == "workflow_dispatch" ] && [ "${{ inputs.test_suite }}" == "smoke" ]; }; then
-            echo "Running SMOKE suite..."
+            echo "Running SMOKE suite (7 tests)..."
             mvn clean test -Dgroups=smoke -Dheadless=true -DbaseUrl=http://127.0.0.1:8080 -DwebDir=../BMW-Completed-main
           else
-            echo "Running FULL regression suite (13 tests)..."
+            echo "Running FULL regression suite (25 tests)..."
             mvn clean test -Dheadless=true -DbaseUrl=http://127.0.0.1:8080 -DwebDir=../BMW-Completed-main
           fi
 
